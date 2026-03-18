@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agentic Merchandiser – Akka Demo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f5f6fa; color: #222; min-height: 100vh; }
+    header { background: #1a1a2e; color: #fff; padding: 1rem 2rem; display: flex; align-items: center; gap: 1rem; }
+    header h1 { font-size: 1.2rem; font-weight: 600; }
+    header span { font-size: 0.8rem; opacity: 0.6; }
+    .tabs { display: flex; border-bottom: 2px solid #ddd; padding: 0 2rem; background: #fff; }
+    .tab { padding: 0.75rem 1.5rem; cursor: pointer; font-size: 0.9rem; font-weight: 500; color: #666; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+    .tab.active { color: #5c6bc0; border-bottom-color: #5c6bc0; }
+    .pane { display: none; padding: 2rem; }
+    .pane.active { display: block; }
+
+    /* Signal form */
+    .card { background: #fff; border-radius: 8px; padding: 1.5rem; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 1.5rem; }
+    .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; color: #333; }
+    .form-row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end; }
+    .form-group { display: flex; flex-direction: column; gap: 0.3rem; flex: 1; min-width: 140px; }
+    label { font-size: 0.8rem; font-weight: 500; color: #555; }
+    input, select { border: 1px solid #ccc; border-radius: 6px; padding: 0.45rem 0.7rem; font-size: 0.9rem; }
+    button { background: #5c6bc0; color: #fff; border: none; border-radius: 6px; padding: 0.5rem 1.2rem; font-size: 0.9rem; cursor: pointer; white-space: nowrap; }
+    button:hover { background: #3f51b5; }
+    button.danger { background: #e53935; }
+    button.danger:hover { background: #b71c1c; }
+    button.success { background: #43a047; }
+    button.success:hover { background: #2e7d32; }
+
+    /* Status badges */
+    .badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 99px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge-DIAGNOSING      { background: #e3f2fd; color: #1565c0; }
+    .badge-PROPOSING       { background: #e8f5e9; color: #2e7d32; }
+    .badge-AWAITING_REVIEW { background: #fff3e0; color: #e65100; }
+    .badge-COMPLETED       { background: #e8eaf6; color: #303f9f; }
+    .badge-EXPIRED         { background: #fafafa; color: #757575; }
+    .badge-FAILED          { background: #ffebee; color: #c62828; }
+
+    /* ── Recommendation list (dashboard) ── */
+    .rec-list-container { display: flex; flex-direction: column; gap: 0; }
+    .rec-row {
+      display: flex; align-items: flex-start; gap: 1rem;
+      padding: 0.85rem 0; border-bottom: 1px solid #f0f0f0;
+    }
+    .rec-row:last-child { border-bottom: none; }
+    .rec-row-status { flex: 0 0 130px; padding-top: 2px; }
+    .rec-row-body { flex: 1; min-width: 0; }
+    .rec-row-title { font-weight: 600; font-size: 0.95rem; display: flex; align-items: center; gap: 0.4rem; }
+    .rec-row-meta { font-size: 0.78rem; color: #777; margin-top: 0.15rem; }
+    .rec-row-detail { margin-top: 0.4rem; font-size: 0.82rem; color: #444; }
+    .rec-row-detail ul { list-style: none; margin-top: 0.15rem; }
+    .rec-row-detail ul li::before { content: "• "; color: #bbb; }
+
+    .pending-dot { display: inline-block; width: 8px; height: 8px; background: #ff9800; border-radius: 50%; vertical-align: middle; }
+    .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #ccc; border-top-color: #5c6bc0; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .live-dot { display: inline-block; width: 8px; height: 8px; background: #4caf50; border-radius: 50%; margin-right: 5px; animation: pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    /* ── Review list ── */
+    .review-list-container { display: flex; flex-direction: column; gap: 0; }
+    .review-row {
+      display: flex; align-items: flex-start; gap: 1.2rem;
+      padding: 1rem 0; border-bottom: 1px solid #f0f0f0;
+    }
+    .review-row:last-child { border-bottom: none; }
+    .review-row-info { flex: 0 0 200px; }
+    .review-row-info .rr-category { font-weight: 600; font-size: 0.95rem; }
+    .review-row-info .rr-metric  { font-size: 0.78rem; color: #777; margin-top: 0.15rem; }
+    .review-row-changes { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; }
+    .change-item {
+      display: flex; align-items: flex-start; gap: 1rem;
+      background: #fafafa; border: 1px solid #ebebeb; border-radius: 6px; padding: 0.7rem 0.9rem;
+    }
+    .change-item-body { flex: 1; min-width: 0; }
+    .change-type  { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #5c6bc0; margin-bottom: 0.2rem; }
+    .change-desc  { font-size: 0.88rem; }
+    .change-impact { font-size: 0.76rem; color: #777; margin-top: 0.15rem; }
+    .change-item-actions { display: flex; flex-direction: column; gap: 0.35rem; flex-shrink: 0; }
+    .change-item-actions button { padding: 0.3rem 0.9rem; font-size: 0.8rem; }
+
+    /* Toast */
+    #toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: #323232; color: #fff; padding: 0.7rem 1.2rem; border-radius: 6px; font-size: 0.88rem; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; }
+    #toast.show { opacity: 1; }
+    .empty-state { text-align: center; color: #aaa; padding: 2.5rem 1rem; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Agentic Merchandiser</h1>
+  <span>Agentic eCommerce · Akka Demo</span>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('signals')">Signals &amp; Dashboard</div>
+  <div class="tab" onclick="showTab('review')">Review Queue</div>
+</div>
+
+<!-- ── Signals Tab ──────────────────────────────────────────────────────── -->
+<div id="pane-signals" class="pane active">
+
+  <div class="card">
+    <h2>Submit Analytics Signal</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Category</label>
+        <select id="sig-category">
+          <option value="outdoor-grills">outdoor-grills</option>
+          <option value="patio-furniture">patio-furniture</option>
+          <option value="custom">custom…</option>
+        </select>
+      </div>
+      <div class="form-group" id="custom-cat-group" style="display:none">
+        <label>Custom Category</label>
+        <input id="sig-custom-category" type="text" placeholder="e.g. bbq-accessories">
+      </div>
+      <div class="form-group">
+        <label>Metric</label>
+        <select id="sig-metric">
+          <option value="cart_abandonment_rate">cart_abandonment_rate</option>
+          <option value="click_through_rate">click_through_rate</option>
+          <option value="conversion_rate">conversion_rate</option>
+        </select>
+      </div>
+      <div class="form-group" style="max-width: 110px">
+        <label>Value</label>
+        <input id="sig-value" type="number" step="0.01" value="0.72">
+      </div>
+      <button onclick="submitSignal()">Send Signal</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="live-dot"></span>Live Recommendations</h2>
+    <div id="rec-list" class="rec-list-container">
+      <div class="empty-state">Waiting for signals…</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Review Tab ──────────────────────────────────────────────────────── -->
+<div id="pane-review" class="pane">
+
+  <div class="card">
+    <h2>Awaiting Review</h2>
+    <div id="review-list" class="review-list-container">
+      <div class="empty-state">No recommendations awaiting review.</div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── Tab switching ────────────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', ['signals','review'][i] === name));
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('pane-' + name).classList.add('active');
+}
+
+// ── State ────────────────────────────────────────────────────────────────────
+const recs = new Map(); // workflowId → RecommendationEntry
+
+// ── SSE stream ───────────────────────────────────────────────────────────────
+function connectStream() {
+  const es = new EventSource('/api/recommendations/stream');
+  es.onmessage = (e) => {
+    const entry = JSON.parse(e.data);
+    recs.set(entry.workflowId, entry);
+    renderDashboard();
+    renderReviewList();
+  };
+  es.onerror = () => setTimeout(connectStream, 3000);
+}
+connectStream();
+
+// ── Category selector ─────────────────────────────────────────────────────
+document.getElementById('sig-category').addEventListener('change', function() {
+  document.getElementById('custom-cat-group').style.display = this.value === 'custom' ? '' : 'none';
+});
+
+// ── Submit signal ──────────────────────────────────────────────────────────
+async function submitSignal() {
+  const catSel = document.getElementById('sig-category').value;
+  const category = catSel === 'custom'
+    ? document.getElementById('sig-custom-category').value.trim()
+    : catSel;
+  if (!category) { toast('Enter a category'); return; }
+  const metricName = document.getElementById('sig-metric').value;
+  const metricValue = parseFloat(document.getElementById('sig-value').value);
+  const res = await fetch('/api/signals', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ category, metricName, metricValue })
+  });
+  if (res.ok) {
+    const { workflowId } = await res.json();
+    toast('Signal sent → ' + workflowId);
+  } else {
+    toast('Error: ' + res.status, true);
+  }
+}
+
+// ── Render dashboard (list) ───────────────────────────────────────────────
+function renderDashboard() {
+  const container = document.getElementById('rec-list');
+  if (recs.size === 0) {
+    container.innerHTML = '<div class="empty-state">Waiting for signals…</div>';
+    return;
+  }
+  const sorted = [...recs.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  container.innerHTML = sorted.map(recRowHTML).join('');
+}
+
+function recRowHTML(r) {
+  const isActive = ['DIAGNOSING','PROPOSING'].includes(r.status);
+  const spinner  = isActive ? '<span class="spinner"></span>' : '';
+  const pending  = r.hasPendingSignal ? '<span class="pending-dot" title="Signal queued"></span>' : '';
+
+  let detail = '';
+  if (r.rootCauses && r.rootCauses.length) {
+    detail += `<div><strong>Root causes:</strong>
+      <ul>${r.rootCauses.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>`;
+  }
+  if (r.proposedChanges && r.proposedChanges.length) {
+    detail += `<div style="margin-top:.3rem"><strong>Changes:</strong>
+      <ul>${r.proposedChanges.map(c =>
+        `<li>${esc(c.type)}: ${esc(c.description)}
+          <span class="badge badge-${esc(c.status)}" style="font-size:.65rem;margin-left:4px">${esc(c.status)}</span>
+        </li>`
+      ).join('')}</ul></div>`;
+  }
+
+  return `<div class="rec-row">
+    <div class="rec-row-status">
+      <span class="badge badge-${r.status}">${r.status.replace(/_/g,' ')}</span>
+    </div>
+    <div class="rec-row-body">
+      <div class="rec-row-title">${esc(r.category)} ${pending} ${spinner}</div>
+      <div class="rec-row-meta">${esc(r.metricName)} = <strong>${r.metricValue.toFixed(2)}</strong> &nbsp;·&nbsp; ${esc(r.workflowId)}</div>
+      ${detail ? `<div class="rec-row-detail">${detail}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+// ── Render review list ─────────────────────────────────────────────────────
+function renderReviewList() {
+  const container = document.getElementById('review-list');
+  const awaiting = [...recs.values()].filter(r => r.status === 'AWAITING_REVIEW');
+  if (awaiting.length === 0) {
+    container.innerHTML = '<div class="empty-state">No recommendations awaiting review.</div>';
+    return;
+  }
+  container.innerHTML = awaiting.map(reviewRowHTML).join('');
+}
+
+function reviewRowHTML(r) {
+  const pending = (r.proposedChanges || []).filter(c => c.status === 'PENDING');
+  if (pending.length === 0) return '';
+  const changesHTML = pending.map(c => `
+    <div class="change-item" id="change-${esc(r.workflowId)}-${esc(c.changeId)}">
+      <div class="change-item-body">
+        <div class="change-type">${esc(c.type)}</div>
+        <div class="change-desc">${esc(c.description)}</div>
+        <div class="change-impact">${esc(c.projectedImpact)}</div>
+      </div>
+      <div class="change-item-actions">
+        <button class="success" onclick="decide('${esc(r.workflowId)}','${esc(c.changeId)}','APPROVED','')">✓ Approve</button>
+        <button class="danger"  onclick="rejectPrompt('${esc(r.workflowId)}','${esc(c.changeId)}')">✗ Reject</button>
+      </div>
+    </div>`).join('');
+
+  return `<div class="review-row">
+    <div class="review-row-info">
+      <div class="rr-category">${esc(r.category)}</div>
+      <div class="rr-metric">${esc(r.metricName)} = ${r.metricValue.toFixed(2)}</div>
+    </div>
+    <div class="review-row-changes">${changesHTML}</div>
+  </div>`;
+}
+
+async function decide(workflowId, changeId, decision, reason) {
+  // Optimistically remove the change item immediately
+  const el = document.getElementById('change-' + workflowId + '-' + changeId);
+  if (el) el.remove();
+
+  // If all change items for this workflow are gone, remove the whole review row
+  const remainingChanges = document.querySelectorAll(`[id^="change-${workflowId}-"]`);
+  if (remainingChanges.length === 0) {
+    // Remove the parent review-row
+    const rows = document.getElementById('review-list').querySelectorAll('.review-row');
+    rows.forEach(row => {
+      if (!row.querySelector('.change-item')) row.remove();
+    });
+    // Show empty state if nothing left
+    const reviewList = document.getElementById('review-list');
+    if (!reviewList.querySelector('.review-row')) {
+      reviewList.innerHTML = '<div class="empty-state">No recommendations awaiting review.</div>';
+    }
+  }
+
+  const res = await fetch('/api/recommendations/' + workflowId + '/decisions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ changeId, decision, reason })
+  });
+  if (res.ok) {
+    toast(decision === 'APPROVED' ? '✓ Approved' : '✗ Rejected');
+  } else {
+    toast('Error: ' + res.status, true);
+    // On failure re-render from state to restore the item
+    renderReviewList();
+  }
+}
+
+function rejectPrompt(workflowId, changeId) {
+  const reason = prompt('Rejection reason (optional):') || '';
+  decide(workflowId, changeId, 'REJECTED', reason);
+}
+
+// ── Utility ───────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+let toastTimer;
+function toast(msg, err) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.background = err ? '#c62828' : '#323232';
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>

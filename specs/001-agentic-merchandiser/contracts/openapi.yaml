@@ -1,0 +1,259 @@
+openapi: "3.0.3"
+info:
+  title: Agentic Merchandiser API
+  version: "1.0.0"
+  description: >
+    API for submitting analytics signals, querying recommendations produced by the
+    agent pipeline, and submitting merchandiser approval decisions.
+
+paths:
+  /api/signals:
+    post:
+      operationId: submitSignal
+      summary: Submit an analytics signal to trigger the agent pipeline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignalRequest'
+      responses:
+        "201":
+          description: Signal accepted; agent pipeline started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignalResponse'
+        "400":
+          description: Invalid request (missing or blank fields)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/recommendations:
+    get:
+      operationId: listRecommendations
+      summary: List all recommendations ordered by createdAt descending
+      responses:
+        "200":
+          description: List of recommendations (may be empty)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationListResponse'
+
+  /api/recommendations/{id}:
+    get:
+      operationId: getRecommendation
+      summary: Get a single recommendation by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: outdoor-grills-1710678400000
+      responses:
+        "200":
+          description: Recommendation found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationResponse'
+        "404":
+          description: Recommendation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/recommendations/{id}/decisions:
+    post:
+      operationId: submitDecisions
+      summary: Submit approve/reject decisions for proposed changes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: outdoor-grills-1710678400000
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionsRequest'
+      responses:
+        "200":
+          description: Decisions recorded; workflow resumed
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: Recommendation not in AWAITING_REVIEW state, or unknown changeId
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        "404":
+          description: Recommendation not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /:
+    get:
+      operationId: serveUi
+      summary: Serve the two-tab demo UI
+      responses:
+        "200":
+          description: HTML page
+          content:
+            text/html:
+              schema:
+                type: string
+
+components:
+  schemas:
+
+    SignalRequest:
+      type: object
+      required: [category, metricName, metricValue]
+      properties:
+        category:
+          type: string
+          example: outdoor-grills
+        metricName:
+          type: string
+          example: abandonment_rate
+        metricValue:
+          type: number
+          format: double
+          example: 0.72
+
+    SignalResponse:
+      type: object
+      required: [recommendationId]
+      properties:
+        recommendationId:
+          type: string
+          example: outdoor-grills-1710678400000
+
+    RecommendationListResponse:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecommendationEntry'
+
+    RecommendationResponse:
+      type: object
+      required: [entry]
+      properties:
+        entry:
+          $ref: '#/components/schemas/RecommendationEntry'
+
+    RecommendationEntry:
+      type: object
+      required: [recommendationId, category, metricName, metricValue, proposedChanges, status, createdAt]
+      properties:
+        recommendationId:
+          type: string
+          example: outdoor-grills-1710678400000
+        category:
+          type: string
+          example: outdoor-grills
+        metricName:
+          type: string
+          example: abandonment_rate
+        metricValue:
+          type: number
+          format: double
+          example: 0.72
+        diagnosisSummary:
+          type: string
+          nullable: true
+          example: "Search facets misconfigured; promotion underperforming vs. baseline."
+        proposedChanges:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProposedChange'
+        status:
+          $ref: '#/components/schemas/RecommendationStatus'
+        createdAt:
+          type: string
+          format: date-time
+          example: "2026-03-17T10:00:00Z"
+
+    ProposedChange:
+      type: object
+      required: [changeId, type, description, projectedImpact, status]
+      properties:
+        changeId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ChangeType'
+        description:
+          type: string
+          example: "Boost top-3 results by price relevance score"
+        projectedImpact:
+          type: string
+          example: "Estimated +12% click-through on first page results"
+        status:
+          $ref: '#/components/schemas/ChangeStatus'
+        rejectionReason:
+          type: string
+          nullable: true
+
+    DecisionsRequest:
+      type: object
+      required: [decisions]
+      properties:
+        decisions:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/DecisionItem'
+
+    DecisionItem:
+      type: object
+      required: [changeId, decision]
+      properties:
+        changeId:
+          type: string
+          format: uuid
+        decision:
+          $ref: '#/components/schemas/DecisionType'
+        reason:
+          type: string
+          nullable: true
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    RecommendationStatus:
+      type: string
+      enum: [DIAGNOSING, PROPOSING, AWAITING_REVIEW, COMPLETED, EXPIRED, FAILED]
+
+    ChangeType:
+      type: string
+      enum: [SEARCH_RANKING, RECOMMENDATION_RULE, PROMOTION]
+
+    ChangeStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED]
+
+    DecisionType:
+      type: string
+      enum: [APPROVED, REJECTED]
