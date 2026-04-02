@@ -1,10 +1,10 @@
 package com.example.application.guardrails;
 
 import akka.javasdk.agent.GuardrailContext;
+import com.typesafe.config.Config;
 import com.typesafe.config.ConfigFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,14 +13,16 @@ public class PromotionSafetyGuardTest {
     private PromotionSafetyGuard guard;
 
     /** Minimal GuardrailContext stub backed by an empty config (uses 30% default ceiling). */
-    private static GuardrailContext emptyContext() {
-        var config = ConfigFactory.empty();
-        return new GuardrailContext("promotion-safety", config);
+    private static GuardrailContext stubContext(Config config) {
+        return new GuardrailContext() {
+            @Override public String name() { return "promotion-safety"; }
+            @Override public Config config() { return config; }
+        };
     }
 
     @BeforeEach
     public void setUp() {
-        guard = new PromotionSafetyGuard(emptyContext());
+        guard = new PromotionSafetyGuard(stubContext(ConfigFactory.empty()));
     }
 
     @Test

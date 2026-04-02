@@ -1,0 +1,15 @@
+name: agentic-merchandiser
+service:
+  telemetry:
+    tracing:
+      enabled: true
+  env:
+    - name: OPENAI_API_KEY
+      valueFrom:
+        secretKeyRef:
+          name: app-secret
+          key: OPENAI_API_KEY
+  image:  aklikic/agentic-merchandiser:1.0-SNAPSHOT-20260402095431
+  resources:
+    runtime:
+      mode: embedded
