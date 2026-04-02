@@ -21,19 +21,23 @@ The workflow is durable — it survives restarts, queues signals that arrive dur
 export OPENAI_API_KEY=sk-...
 ```
 
-### 2. Start the Akka local runtime
-
-```shell
-akka local start
-```
-
-### 3. Start the service
+### 2. Start the service
 
 ```shell
 mvn compile exec:java
 ```
 
-The service starts on `http://localhost:9000` (proxied through the local runtime at `http://localhost:9889`).
+The service starts on `http://localhost:9000`.
+
+### 3. (Optional) Open the local console
+
+In a separate terminal:
+
+```shell
+akka local console
+```
+
+Navigate to [http://localhost:9889](http://localhost:9889) to monitor your locally running service.
 
 ### 4. Open the UI
 
